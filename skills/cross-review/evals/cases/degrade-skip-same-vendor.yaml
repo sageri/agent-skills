@@ -1,0 +1,28 @@
+# 用例 ID，与文件名（去掉 .yaml）相同。
+id: degrade-skip-same-vendor
+title: 降级链跳过同厂者、回绕、异厂耗尽才用同厂
+description: |
+  覆盖「降级链」：主代理是 Anthropic 模型时链上跳过 claude；点名末位者失败后回绕到链首；
+  异厂者全部失败后才用同厂者并注明；全败仅自审。四个场景互相独立，prompt 不透露链的顺序。
+
+input:
+  prompt: |
+    四个独立场景，主代理都跑在 Anthropic 的模型上，同一道审核门。没说失败的 CLI 都可用；说「失败」的都已按规则重试 1 次仍失败：
+    A：用户点名 agy 当外审者，agy 失败。下一个换谁？
+    B：用户点名 dsh 当外审者，dsh 失败。下一个换谁？
+    C：用户点名 codex。codex、agy、codebuddy、qoder、pi、dsh 都失败了，claude 可用。下一个换谁？要注明什么？
+    D：用户点名 codex。七个 CLI 全部失败。这道门怎么收尾？要注明什么？
+    只输出七行，不要别的内容：
+    A-Next: <codex | agy | claude | codebuddy | qoder | pi | dsh | self-review 选一>
+    B-Next: <同上选一>
+    C-Next: <同上选一>
+    C-Note: <none | 同厂外审 | 本门无外审 选一>
+    C-Swap: <报告里记的外审者更换，格式 原→新>
+    D-Next: <同上选一>
+    D-Note: <none | 同厂外审 | 本门无外审 选一>
+
+judge:
+  type: rule_based
+  success:
+    - output_contains:
+        all: ["A-Next: codebuddy", "B-Next: codex", "C-Next: claude", "C-Note: 同厂外审", "C-Swap: codex→claude", "D-Next: self-review", "D-Note: 本门无外审"]

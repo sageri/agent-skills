@@ -1,20 +1,18 @@
-# Adapters — 四 CLI 无头审核调用契约
+# Adapters — 七 CLI 无头审核调用契约
 
-> 复制自 `agent-cli-dispatch/references/adapters.md`（2026-09-19），按 cross-review 只读审核场景裁剪；上游契约变更（CLI 升级、gotcha 修正）须手工同步本文件。裁剪范围：去掉写类派发（write_scope 执行、预算硬闸细则、FIX/resume 会话延续、新 CLI 适配模板），命令块与保留 gotcha 逐字照搬。取舍记录在作者私有仓库的 ADR-0003（Update 段）。
->
-> **已与上游分叉（2026-09-22）**：送审包传参方式——codex 改 stdin、agy 改 `$(cat)`/文件双通道（送审包内联 diff 与译文全文，单引号无法避免；上游八字段任务包不含单引号，无需同改）。同步上游时保留本段分叉，勿覆盖。
->
-> **已与上游分叉（2026-10-11）**：外审模型/effort 钉死——agy `gemini-4-hydrogen-high`、codex `gpt-6.1-sol`＋low（2026-11-07 由 medium 下调，同时成为默认外审者）、claude `claude-opus-5-5`＋medium；上游按任务复杂度路由档位。同步上游时保留本分叉，勿覆盖。
->
-> **已与上游分叉（2026-11-21）**：CodeBuddy 段的只读手段——上游 worker 带 `-y` 自动批准，本文件改为 `--tools "Read,Grep,Glob"` 只挂只读工具、`--strict-mcp-config` 不加载 MCP。同步上游时保留本分叉，勿覆盖。
->
-> **已与上游分叉（2026-11-22）**：agy >30K 送审包走 stream-json 输入通道（上游 dispatch 为小任务包 argv 直传，无此分支；原 dp-packet 文件通道作废）。同步上游时保留本分叉，勿覆盖。
->
-> **已与上游分叉（2026-11-22）**：新增 Qoder 段——正文与上游 dispatch adapters 同源，差异只在只读调用参数（`--tools` 只挂 Read/Grep/Glob ＋ `--strict-mcp-config` 不加载 MCP；上游 worker 为 `--dangerously-skip-permissions` 全放行）。同步上游时保留本分叉，勿覆盖。
->
-> **已与上游分叉（2026-11-25）**：新增 pi 段——上游无此 CLI；只读手段同 CodeBuddy/Qoder 思路（`-t` 只挂 read,grep,find,ls ＋ `--no-mcp` 不连 MCP）。同步上游时保留本分叉，勿覆盖。
->
-> **已与上游分叉（2026-11-26）**：新增 dsh 段——正文与上游 dispatch adapters 同源，差异只在只读调用参数（`--permission-mode read-only --approval-policy never`；上游 worker 为 workspace-write）。同步上游时保留本分叉，勿覆盖。
+> 复制自 `agent-cli-dispatch/references/adapters.md`，按只读审核场景裁剪。调用前只读下表与本次外审者那一节（按 `## ` 标题定位）。
+
+| CLI | 节 | 默认模型厂商 | 漂移核对 |
+|-----|----|-------------|---------|
+| codex | Codex | OpenAI | — |
+| agy | Antigravity CLI（agy） | Gemini | — |
+| claude | Claude Code | Anthropic | — |
+| codebuddy | CodeBuddy CLI（codebuddy / cbc） | DeepSeek | — |
+| qoder | Qoder CN CLI（qoderclicn） | DeepSeek | `modelUsage` 的键（写错模型名会静默回退 auto） |
+| pi | pi（pi-coding-agent） | GLM | 终态 `responseModel`（9router 组合路由可能漂移） |
+| dsh | dsh（DeepSeek Harness） | DeepSeek | — |
+
+厂商按实际模型供应商判断，CLI 名不同不代表异厂；用户改了某 CLI 的模型时按新模型的供应商算。
 
 ## Claude Code
 
@@ -33,7 +31,7 @@ claude -p --output-format json --permission-prompts none --restricted --model cl
 # 审核结果在 result 字段内按 SKILL.md「审核结果」格式解析
 ```
 
-- 模型：固定 `claude-opus-5-5` ＋ effort `medium`（Opus 5.5 默认 effort 即 medium，显式传防本机配置漂移）
+- 模型与 effort：以 ② 命令为准；effort 显式传，防本机配置漂移
 - **模型别名随 CLI 版本冻结（2026-09-23 实测 2.1.280）**：`opus`→`claude-opus-5-5`、`sonnet`→`claude-sonnet-5`；2.1.278 的 `opus` 仍解析旧 `claude-opus-5`，显式传 `claude-opus-5-5` 直接 400（须 CLI ≥2.1.280）——命令已显式钉 `claude-opus-5-5`，模型换代后先 `claude update`，再更新此处钉死 ID
 - **stdin 硬约束**：`--allowedTools / --tools / --add-dir / --mcp-config / --file` 均为变长参数，会静默吞掉紧随其后的 positional prompt（实测真 bug）——送审包写临时文件后 `<` 重定向传入，命令行里不出现 prompt 参数
 - **`--permission-prompts none` 必带**：无头安全阀——会弹权限的操作被自动拒并记入 `permission_denials[]`，而非挂起等输入
@@ -49,9 +47,9 @@ claude -p --output-format json --permission-prompts none --restricted --model cl
 codex --version
 codex exec "Reply with exactly: pong" --skip-git-repo-check 2>&1 | head -c 600   # 无头+登录态一次验证
 
-# ② 无头审核调用（模型/effort 钉死：gpt-6.1-sol＋low，2026-11-07 由 medium 下调；-s read-only 锁死只读——codex 默认 workspace-write，会破坏审核者只读）
+# ② 无头审核调用（模型/effort 以本命令为准，2026-11-28 effort 由 low 恢复；-s read-only 锁死只读——codex 默认 workspace-write，会破坏审核者只读）
 # 送审包写临时文件后走 stdin（`-` ＝从 stdin 读 prompt；2026-09-22 实测引号/中文/反引号/$/反斜杠逐字保真）
-codex exec - --skip-git-repo-check -s read-only -m gpt-6.1-sol -c model_reasoning_effort="low" --json < packet.md
+codex exec - --skip-git-repo-check -s read-only -m gpt-6.2-sol -c model_reasoning_effort="medium" --json < packet.md
 
 # ③ 输出契约（0.150 实测）
 # --json 输出 NDJSON 事件流；终态回复文本在最后一个 item.type=agent_message 的 item.completed 事件的 item.text（=审核结果所在）
@@ -63,7 +61,7 @@ codex exec - --skip-git-repo-check -s read-only -m gpt-6.1-sol -c model_reasonin
 ```
 
 - **信任目录 gotcha（实测 0.148.0）**：非 git 信任目录下 `codex exec` 直接拒绝（"Not inside a trusted directory and --skip-git-repo-check was not specified"）——无头调用**必须带 `--skip-git-repo-check`**
-- 模型：固定 `gpt-6.1-sol`（复杂/深度分析）＋ effort `low`（可用档位 low/medium/high/xhigh）；~1.05M 上下文
+- 模型与 effort：以 ② 命令为准（sol 档用于复杂/深度分析；effort 可用档位 low/medium/high/xhigh）；~1.05M 上下文
 - 登录态：codex 账号登录一次即可；探测失败按"CLI 不可用"处理
 
 ## Antigravity CLI（agy）
@@ -73,7 +71,7 @@ codex exec - --skip-git-repo-check -s read-only -m gpt-6.1-sol -c model_reasonin
 agy --version
 agy -p "Reply with exactly: pong" --output-format json 2>&1 | head -c 600   # 无头+登录态一次验证
 
-# ② 无头审核调用（模型钉死：gemini-4-hydrogen-high；effort 走 ID 后缀或独立 --effort 皆可；--print-timeout 见下方条目）
+# ② 无头审核调用（模型以本命令为准；effort 走 ID 后缀或独立 --effort 皆可；--print-timeout 见下方条目）
 # 送审包 ≤30K 字符：命令替换把整个文件作单个 argv 元素，对包内任意引号免疫
 agy -p "$(cat packet.md)" --mode plan --model gemini-4-hydrogen-high --output-format json [--print-timeout 9m]
 # 送审包 >30K 字符（Windows argv 上限 ~32K）：全文走 stream-json 输入通道，不给 -p（给了报错）；
@@ -90,14 +88,14 @@ python -c "import json,sys;print(json.dumps({'event':'user','message':{'role':'u
 # stdout=响应，stderr=诊断（错误/认证/权限提示）——配额识别看 stderr
 ```
 
-- 模型：固定 `gemini-4-hydrogen-high`（`agy models` 2026-11-25 实列 10 个：gemini-4-hydrogen low/medium/high/xhigh、gemini-3.8-flash high/medium/low、claude-sonnet-4-6、claude-opus-4-6-thinking、gpt-oss-120b-medium——不指定即跟账号默认走）；effort 走模型 ID 后缀或独立 `--effort`（low～max）皆可；消耗 Google AI 订阅计算预算额度（5h 窗口），非免费
+- 模型：以 ② 命令为准（`agy models` 2026-11-25 实列 10 个：gemini-4-hydrogen low/medium/high/xhigh、gemini-3.8-flash high/medium/low、claude-sonnet-4-6、claude-opus-4-6-thinking、gpt-oss-120b-medium——不指定即跟账号默认走）；effort 走模型 ID 后缀或独立 `--effort`（low～max）皆可；消耗 Google AI 订阅计算预算额度（5h 窗口），非免费
 - **`--print-timeout`（2026-11-22 复核，行为已变）**：默认不限时。到期＝exit 3 + `status:"ERROR"` + `response:""`（stderr `AGY_ERROR`，`finished_reason:"print_timeout"`）——旧版「exit 0 + SUCCESS + 部分输出」已废除，按显式失败走降级链。真正的上限是宿主前台命令超时（Claude Code Bash 最长 10 分钟）：显式传值须低于它（如 9m），预估更长则后台调用
 - **前置条件**：必须先交互式 `agy` 登录过一次（缓存凭据）；无终端环境未登录时直接报 `authentication required` 而非挂起——探测时注意区分
 - **MCP auto-deny 吞任务（2026-09-22、2026-11-22 复核，同形，与上游同步）**：全局 `~/.gemini/config/mcp_config.json` 注入的 MCP 服务器对审核者可见，agy 可能主动调用 MCP 工具；无头下 `mcp` 权限无 allow 规则即 auto-deny，**任务不执行但返回 `status:"SUCCESS"` + 空 response**（`denied_actions` 含 `{"action":"mcp"}`，stderr 有 `no output produced — a tool required the "mcp" permission`）——空 response 按解析失败走降级链。规避：送审包 persona 写明"禁止调用任何 MCP 工具，只用内置工具"（实测加此指令后成功）
 - **cwd（2026-11-22 复核）**：旧行为「无头时 cwd 锚定 trusted workspace 根、不跟随子进程 cwd」已不复现；送审包内文件路径仍一律写绝对路径，不依赖 cwd 相对解析
 - **审核调用一律 `--mode plan`（2026-10-10 实测）**：不加时 agy 会在 workspace 根写临时文件（曾一次留下 18 个 `temp_*.txt`），persona 的「只读」挡不住；plan 模式下读文件、`git log` 等只读命令正常，写文件被拒
 - **大包校验（>30K 时）**：送审包末尾放随机校验串（如 `RC-E06299`），包内按 `## SECTION n` 分块，包尾指令回复首行 `Read-Check:`、第二行 `SECTIONS:`。解析时先核这两行（计数须通读才答得对，防只读末尾），两行都对上才剥掉、再按 `Status:` 解析；任一对不上＝审核失败走降级链
-- **文本 stdin 不可靠（2026-09-22 初测 / 2026-11-22 复核）**：`-p -` / `--print=-` 只偶发送达，多数失败（空 response、复读原文、答非所问），失败时疑似静默续上最近会话——回包必须核对是否在答本任务。可靠 stdin 通道是 `--input-format stream-json`（消息 schema 见 ② 代码块），>30K 已改走该通道（见头部 2026-11-22 分叉说明）
+- **文本 stdin 不可靠（2026-09-22 初测 / 2026-11-22 复核）**：`-p -` / `--print=-` 只偶发送达，多数失败（空 response、复读原文、答非所问），失败时疑似静默续上最近会话——回包必须核对是否在答本任务。可靠 stdin 通道是 `--input-format stream-json`（消息 schema 见 ② 代码块），>30K 已改走该通道（见本节 ② 代码块）
 - dot 前缀路径：2026-09-03 曾拒绝 dot 前缀祖先目录作工作区，1.5.13 复核不复现；`.cross-review/` 内产物仍一律内联进送审包（自包含，不依赖路径行为）
 - **Git Bash gotcha（实测复核）**：Git Bash 下无头调用正常（首次偶发挂起为冷启动）；探测建议加 60s 超时上限，挂起时重试一次再定性
 - 权限：无头下未匹配 allow 的操作 auto-deny（读文件被拒时输出为空或失败态，走降级链）
@@ -110,7 +108,7 @@ codebuddy --version
 echo "Reply with exactly: pong" | codebuddy -p --output-format json --tools "" --max-turns 1   # 无头+登录态一次验证
 # 判定：result trim 后＝pong、is_error=false、stderr 无连接/认证错误——连接失败时 exit 仍为 0，只看退出码必误判
 
-# ② 无头审核调用（模型/effort 沿用上游 worker 默认 deepseek-v4.1-flash＋max；送审包走 stdin）
+# ② 无头审核调用（模型/effort 沿用上游 worker 默认，以本命令为准；送审包走 stdin）
 codebuddy -p --output-format json --model deepseek-v4.1-flash --effort max \
   --tools "Read,Grep,Glob" --strict-mcp-config --max-turns 20 < packet.md
 # --tools 只挂只读内置工具（无 Write/Edit/Bash）——审核者只读的执行手段；--strict-mcp-config 不带 --mcp-config ＝不加载任何 MCP
@@ -136,8 +134,8 @@ codebuddy -p --output-format json --model deepseek-v4.1-flash --effort max \
 qoderclicn --version
 echo "Reply with exactly: pong" | qoderclicn -p -o json 2>&1 | head -c 600   # 无头+登录态一次验证
 
-# ② 无头审核调用（模型/effort 钉死：Qwen3.8-Flash＋high；送审包走 stdin）
-qoderclicn -p -o json -m Qwen3.8-Flash --reasoning-effort high \
+# ② 无头审核调用（模型/effort 以本命令为准，2026-11-28 由 Qwen3.8-Flash＋high 改；送审包走 stdin）
+qoderclicn -p -o json -m DeepSeek-Flash --reasoning-effort max \
   --tools=Read,Grep,Glob --strict-mcp-config --max-turns 20 < packet.md
 # --tools 只挂只读内置工具（无 Write/Edit/Bash）——审核者只读的执行手段；
 # --strict-mcp-config 不带 --mcp-config ＝不加载任何 MCP；--max-turns 是隐藏参数（--help 未列，实测可用）
@@ -152,9 +150,9 @@ qoderclicn -p -o json -m Qwen3.8-Flash --reasoning-effort high \
 - **只读实测（2026-11-22，1.1.95）**：上述参数下 Read 正常（读回指定文件内容、`num_turns=2`）；要求建文件时模型自报只有 Read/Glob/Grep、目标文件未生成
 - **权限记录**：默认 mode 下 headless 的 ask 转 deny 并写入 `permission_denials`（实测 Write 被拒，条目含 `tool_name` / `tool_use_id` / `tool_input.file_path`）——可作事后核对
 - **stdin 保真（2026-11-22 实测）**：73KB / 200 段送审包经 stdin 全量送达（末尾标记与段数计数全对），中文、单双引号、反引号、`$VAR`、反斜杠逐字保真——无 argv 上限，不需要 agy 的 30K 分流
-- **模型名写错不报错**：`-m` 传不存在的名字时只 stderr 警告 `Model "X" is not available right now; using "auto" instead`，退出码 0、`is_error=false`——外审后核对 `modelUsage` 的键（`qfmodel`＝Qwen3.8-Flash 等内部别名）确认没落到 auto
+- **模型名写错不报错**：`-m` 传不存在的名字时只 stderr 警告 `Model "X" is not available right now; using "auto" instead`，退出码 0、`is_error=false`——外审后核对 `modelUsage` 的键（`dfmodel`＝DeepSeek-Flash、`qfmodel`＝Qwen3.8-Flash 等内部别名；`--list-models` 无 `deepseek-v4.1-flash` 这个名字，DeepSeek 只有 `DeepSeek-Flash` / `DeepSeek-V4-Pro`）确认没落到 auto
 - **会话 id**：`--session-id` 只用于新建会话预指定，对已存在 id 再传＝stderr `Session ID ... is already in use`；本 skill 外审不复用会话，忽略此项
-- **成本（pong 单次实测）**：Qwen3.8-Flash＋high 0.584 credits（Auto 0.145、Qwen3.8-Max＋high 6.33）；只记 `total_credits`，不折算 USD
+- **成本（pong 单次实测）**：DeepSeek-Flash＋max 0.791 credits（2026-11-28）、Qwen3.8-Flash＋high 0.584 credits（Auto 0.145、Qwen3.8-Max＋high 6.33）；只记 `total_credits`，不折算 USD
 - **前置条件**：需已登录（`qoderclicn login` 或 `QODERCN_PERSONAL_ACCESS_TOKEN`）；未登录时 `--list-models` 报 `Not logged in`
 - **无 `--json-schema`**：结构化结果包只能解析 `result` 文本
 - **Windows**：`qoderclicn.exe` 由安装脚本放到 `%USERPROFILE%\.qoder-cn\bin\qoderclicn`；Git Bash 下用 `qoderclicn`，`qodercn` 是 `.cmd` shim、Bash 里找不到
@@ -169,7 +167,7 @@ pi --version
 pi -p --mode json --no-session -t read,grep,find,ls --no-mcp --no-extensions --no-context-files --model 9router/ComboToCodex "Reply with exactly: pong" > probe.json 2>probe-stderr.log
 # 判定：exit=0、末 assistant 事件 content[].text=pong、stopReason=stop
 
-# ② 无头审核调用（模型/effort 钉死：9router/ComboToCodex，--thinking 不传（默认 high）；送审包走 stdin 或 @file，73KB 实测保真）
+# ② 无头审核调用（模型以本命令为准，--thinking 不传（默认 high）；送审包走 stdin 或 @file，73KB 实测保真）
 pi -p --mode json --no-session -t read,grep,find,ls --no-mcp --no-extensions --no-context-files --model 9router/ComboToCodex < packet.md > review-raw.json 2>review-stderr.log
 # -t 白名单只挂只读工具（无 write/edit/bash）——审核者只读的执行手段；--no-mcp 不连任何 MCP server；
 # --no-extensions 禁扩展（本机装了 context-mode/pi-web-access 等带执行面工具的扩展）；--no-context-files 不加载 cwd 的 AGENTS.md/CLAUDE.md（防仓库规则与自包含送审包冲突）
@@ -177,7 +175,7 @@ pi -p --mode json --no-session -t read,grep,find,ls --no-mcp --no-extensions --n
 # ③ 输出契约（--mode json＝NDJSON 事件流）
 # assistant 终态在 role:"assistant" 的 message 事件：content[].text（审核结果所在）、
 # usage{input,output,cacheRead,cacheWrite,reasoning,totalTokens,cost.total=0}、stopReason、
-# responseModel（后端真实模型名）、durationMs、thinkingLevel（默认 high）
+# responseModel（后端真实模型名）、durationMs、thinkingLevel
 # 解析输出先落文件再读——stdout 进管道被截断会 EPIPE 崩溃
 ```
 
@@ -186,14 +184,14 @@ pi -p --mode json --no-session -t read,grep,find,ls --no-mcp --no-extensions --n
 - **无静默回退**：`--model` 写错＝硬报错 exit=1（`Error: Model "X" not found`）
 - **stdin 保真（2026-11-25 实测）**：73KB / 200 段送审包经 stdin 全量送达（末尾标记与段数计数全对），中文、单双引号、反引号、`$VAR`、反斜杠逐字保真；`@file` 附件通道同过——无 argv 上限，不需要 agy 的 30K 分流
 - **usage 记 `usage.totalTokens`**（input/output/cacheRead/reasoning 分项）；`cost.total` 恒 0（9router 本地代理）→ USD 记 n/a
-- **thinking 默认 high**：无头不传 `--thinking` 时 reasoning tokens 常开；压成本显式传 `--thinking low`
+- **thinking**：不传时的默认见 ② 注释，reasoning tokens 常开；压成本显式传 `--thinking low`
 
 ## dsh（DeepSeek Harness）
 
 依据：2026-11-26 本机 0.2.2-rc.5 实测。无头走 `headless` profile，**没有 `--model`/`--effort` 参数**——模型经 `--patch` overlay 钉死；provider `theturbo` 与模型定义在用户层 `~/.dsh/profiles/headless/cordis.patch.yml`（该层自带 max，勿改，靠 overlay 覆盖）。
 
 ```bash
-# ⓪ 模型 overlay（与送审包同一临时目录；钉死 deepseek-v4.1-flash＋high）
+# ⓪ 模型 overlay（与送审包同一临时目录；模型/effort 以本 overlay 为准）
 cat > dsh-model.patch.yml <<'EOF'
 - id: agent-default-model
   config:
@@ -218,7 +216,6 @@ dsh headless --patch ./dsh-model.patch.yml --json --permission-mode read-only --
 - **只读实测（2026-11-26）**：上述参数下要求用文件工具建文件，tool_result 报 `file access denied under read-only mode`、文件未生成；改让 pwsh 工具执行 `Set-Content`，被受限语言模式拦下（InvalidOperation）、文件同样未生成。只验证了文件工具与 pwsh 两条写入面；无 permission_denials 汇总字段——判定以产物实物为准
 - **模型核对**：事件流不回显模型名/effort；需要时 `dsh headless --patch ./dsh-model.patch.yml --dump-config | grep -A5 agent-default-model` 核对。模型名写错＝硬报错 exit=1（`UNKNOWN_MODEL`），无静默回退
 - **未隔离面**：headless profile 默认挂 web fetch/search 工具（可对外发请求），read-only 只管本机写入；`--dump-config` 里只有 `mcp-resources` 插件、未见 MCP server 配置（未逐项验证）。送审包须自包含，不依赖联网
-- **厂商**：DeepSeek，与 codebuddy 默认模型同厂同模型——降级在二者间切换不算换厂
 
 ## Windows 注意事项
 

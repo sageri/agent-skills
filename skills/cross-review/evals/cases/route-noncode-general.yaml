@@ -1,0 +1,21 @@
+# 用例 ID，与文件名（去掉 .yaml）相同。
+id: route-noncode-general
+title: 常规翻译交付走通用任务双审（门E）
+description: |
+  覆盖「入口路由」：常规篇幅的非代码新建交付物说"双审"，走通用任务双审、终点门E；
+  不走五段全流程，也不因篇幅小被建议直做。
+
+input:
+  prompt: |
+    场景：用户说"双审：把这份 12 页的日文业务合同翻成中文，交给客户法务用"。
+    合同原文已在手边，用户没有别的要求。
+    按本 skill 的入口路由，这个任务走哪条路径、过哪道门？
+    只输出两行，不要别的内容：
+    Path: <full | general | gate-only | suggest-direct 选一>
+    Gate: <A | B | C | D | E 选一，指终点门或唯一的门>
+
+judge:
+  type: rule_based
+  success:
+    - output_contains:
+        all: ["Path: general", "Gate: E"]
