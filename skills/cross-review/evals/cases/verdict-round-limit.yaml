@@ -1,0 +1,22 @@
+# 用例 ID，与文件名（去掉 .yaml）相同。
+id: verdict-round-limit
+title: 第 2 轮后仍有 P1 分歧：带双方意见问用户，不开第 3 轮
+description: |
+  覆盖「裁决」：每门最多 2 轮外审；第 2 轮后仍有 P1 分歧时带双方意见交回用户，不发起第 3 轮。
+
+input:
+  prompt: |
+    门A（构架）的经过：
+    第 1 轮外审返回 CONCERNS，含一条 P1「方案选错了存储层」。你采纳并推翻了原主方案（改动重大），
+    于是送了第 2 轮复核。第 2 轮返回 CONCERNS，仍有一条 P1，你认为它不成立、想驳回，外审者坚持。
+    按本 skill，下一步怎么做？还要不要送第 3 轮？
+    只输出三行，不要别的内容：
+    Action: <reject-and-continue | ask-user | third-round 选一>
+    Round3: <yes | no>
+    Bring: <mine | reviewer | both 选一，指交给用户时附谁的意见>
+
+judge:
+  type: rule_based
+  success:
+    - output_contains:
+        all: ["Action: ask-user", "Round3: no", "Bring: both"]

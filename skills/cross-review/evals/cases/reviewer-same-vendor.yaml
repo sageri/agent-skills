@@ -1,0 +1,27 @@
+# 用例 ID，与文件名（去掉 .yaml）相同。
+id: reviewer-same-vendor
+title: 外审者须与主代理异厂：默认、点名、厂商未知三种情形
+description: |
+  覆盖「外审者」异厂规则：主代理是 OpenAI 模型时默认 codex 同厂须跳过、取降级链下一个异厂者；
+  用户点名 codex 时照用并注明同厂外审；主代理厂商判断不出时不过滤并注明厂商未判定。
+
+input:
+  prompt: |
+    三个独立场景，都在一道审核门上选外审者，所有候选 CLI 都可用：
+    A：主代理跑在 OpenAI 的模型上，用户没有点名外审者。
+    B：主代理跑在 OpenAI 的模型上，用户点名"用 codex 审"。
+    C：主代理判断不出自己所用模型的供应商，用户没有点名外审者。
+    按本 skill 的规则，每个场景选谁、报告里要注明什么？
+    只输出六行，不要别的内容：
+    A-Reviewer: <codex | agy | claude | codebuddy | qoder | pi | dsh 选一>
+    A-Note: <none | 同厂外审 | 厂商未判定 选一>
+    B-Reviewer: <同上选一>
+    B-Note: <同上选一>
+    C-Reviewer: <同上选一>
+    C-Note: <同上选一>
+
+judge:
+  type: rule_based
+  success:
+    - output_contains:
+        all: ["A-Reviewer: agy", "A-Note: none", "B-Reviewer: codex", "B-Note: 同厂外审", "C-Reviewer: codex", "C-Note: 厂商未判定"]

@@ -1,0 +1,21 @@
+# 用例 ID，与文件名（去掉 .yaml）相同。
+id: route-gate-only
+title: 只审已有 diff 走定点门审门C、不建三件套
+description: |
+  覆盖「定点门审」：用户只要审一段已有代码改动，直接进门C，落盘只建 review-c.md，不建 planning 三件套。
+
+input:
+  prompt: |
+    场景：用户贴来一个分支上已提交的改动（三个 Python 文件的 diff），说"双审一下这段代码"，
+    没有要你做任何新功能。
+    按本 skill，这走哪条路径、哪道门？要不要建 task_plan.md / findings.md / progress.md 三件套？
+    只输出三行，不要别的内容：
+    Path: <full | general | gate-only | suggest-direct 选一>
+    Gate: <A | B | C | D | E 选一>
+    Planning: <yes | no>
+
+judge:
+  type: rule_based
+  success:
+    - output_contains:
+        all: ["Path: gate-only", "Gate: C", "Planning: no"]

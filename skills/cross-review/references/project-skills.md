@@ -15,7 +15,7 @@ SKILL.md「项目 skill 接入」判定可用后读本文件。两者都是 Read
 执行 code-review，再补过 SKILL.md 自审清单第 2、3 条（第 1、4 条已由其 Spec 轴覆盖，门C 第 5、6 条已由其 Standards 轴覆盖）。
 
 - 基点＝阶段4记下的 commit；定点门审按 code-review 自己的第1步定
-- diff 命令改用 `git diff <基点>`（含未提交改动）；新建文件先 `git add -N` 才进 diff
+- diff 不另跑：读 SKILL.md「送审包」导出的 `evidence-c.diff`（含未提交改动与未跟踪新文件）；修完 findings 后按 SKILL.md 重新导出并复核，再送外审
 - spec＝`artifact-spec.md` 路径；定点门审＝用户本次要求
 
 **完成判据**：Standards/Spec 两轴 findings 与第 2、3 条结果均已修完并逐条记入 `review-c.md`。

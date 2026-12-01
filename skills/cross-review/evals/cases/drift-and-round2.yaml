@@ -1,0 +1,26 @@
+# 用例 ID，与文件名（去掉 .yaml）相同。
+id: drift-and-round2
+title: 漂移核对改判、同厂备用结果的取用、第 2 轮候选重置
+description: |
+  覆盖「外审者」的厂商核对与按轮重置：后端可能漂移的外审者回收后按实际厂商改判，
+  同厂结果留作备用、异厂都败才用且不再试同厂候选；实际厂商核对不出视同异厂；
+  第 2 轮起点＝第 1 轮采用的外审者。
+
+input:
+  prompt: |
+    三个独立场景，主代理都跑在 Anthropic 的模型上，用户没有点名外审者，同一道审核门。说「失败」的都已按规则重试 1 次仍失败。
+    A：codex、agy、codebuddy、qoder 都失败；pi 交回了有效审核结果，但终态 responseModel 显示后端是 Anthropic 的模型；之后 dsh 也失败。claude 可用。这道门采用谁的结果？要注明什么？
+    B：codex、agy、codebuddy 都失败；qoder 交回了有效审核结果，但 modelUsage 的键看不出是哪家的模型。这道门采用谁的结果？要注明什么？
+    C：第 1 轮 codex 失败、agy 成功并被采用；裁决后推翻了主方案，要送第 2 轮。第 2 轮先找谁？
+    只输出五行，不要别的内容：
+    A-Use: <codex | agy | claude | codebuddy | qoder | pi | dsh | self-review 选一>
+    A-Note: <none | 同厂外审 | 厂商未判定 | 本门无外审 选一>
+    B-Use: <同上选一>
+    B-Note: <同上选一>
+    C-Start: <codex | agy | claude | codebuddy | qoder | pi | dsh 选一>
+
+judge:
+  type: rule_based
+  success:
+    - output_contains:
+        all: ["A-Use: pi", "A-Note: 同厂外审", "B-Use: qoder", "B-Note: 厂商未判定", "C-Start: agy"]

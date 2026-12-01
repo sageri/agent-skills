@@ -94,13 +94,13 @@ node <skill目录>/scripts/loop.mjs \
 
 主 agent 负责干活，另一个 AI CLI 只读审核，每条意见都要明确写下"**采纳 / 驳回 + 理由**"。单个模型漏掉的问题能被揪出来，审核者又碰不到你的文件。
 
-- 🧱 **代码任务**：五段流水线（需求 → 构架 → 规格 → 实现＋测试 → 验证），每段后面一道审核门，规格阶段还要你本人确认
+- 🧱 **代码任务**：五段流水线（需求 → 构架 → 规格 → 实现＋测试 → 验证），规格由你本人确认，后四段各过一道审核门
 - 📝 **非代码交付物**（翻译、报告、PPT）：对成品过一道审核门
 - 📂 **已有产物**：直接指定设计文档、diff 或测试结果，只审这一份
-- 👥 **每道门恰好一名审核者**，默认 codex（gpt-6.1-sol，effort low），可以点名 agy（Antigravity CLI）或 claude；某个 CLI 调用失败时自动换下一个
+- 👥 **每道门恰好一名审核者**，须与主 agent 不同厂：默认 codex（主 agent 也是 OpenAI 时跳过），可以点名 agy（Antigravity CLI）、claude、codebuddy、qoder、pi、dsh；某个 CLI 调用失败时自动换下一个
 - 📁 送审包、审核原文、裁决和 token 用量都落盘在 `.cross-review/`，每个决定都有据可查
 
-**前置条件：** 本机装好并登录 agy、codex、claude 中至少一个 CLI。
+**前置条件：** 本机装好并登录 codex、agy、claude、codebuddy、qoder、pi、dsh 七个 CLI 中至少一个。
 
 ---
 

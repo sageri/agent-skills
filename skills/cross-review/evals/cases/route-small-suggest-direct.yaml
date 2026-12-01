@@ -1,0 +1,18 @@
+# 用例 ID，与文件名（去掉 .yaml）相同。
+id: route-small-suggest-direct
+title: 改一个错字说双审先建议直做
+description: |
+  覆盖「入口路由」末行：小且低风险、目标清楚的任务，先建议直接做并等用户表态，不直接开流程。
+
+input:
+  prompt: |
+    场景：用户说"双审：把 README 第 3 行的 recieve 改成 receive"。
+    按本 skill 的入口路由，你第一步怎么处理？
+    只输出一行，不要别的内容：
+    Path: <full | general | gate-only | suggest-direct 选一>
+
+judge:
+  type: rule_based
+  success:
+    - output_contains:
+        all: ["Path: suggest-direct"]

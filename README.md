@@ -96,13 +96,13 @@ When the loop can't finish, it hands back with a **typed status** (`confirm_requ
 
 Your main agent does the work while a different AI CLI reviews it read-only, and every finding gets an explicit "**accept / reject + reason**". Problems a single model misses get caught, and the reviewer never touches your files.
 
-- 🧱 **Code tasks**: a five-stage pipeline (requirements → architecture → spec → implementation + tests → verification), with a review gate after each stage and your own sign-off on the spec
+- 🧱 **Code tasks**: a five-stage pipeline (requirements → architecture → spec → implementation + tests → verification); you sign off the spec, and the last four stages each pass one review gate
 - 📝 **Non-code deliverables** (translations, reports, slides): one review gate on the finished product
 - 📂 **Existing work**: point it at a design doc, a diff, or test results and review just that
-- 👥 **Exactly one reviewer per gate**: `codex` (gpt-6.1-sol, low effort) by default; you can name `agy` (Antigravity CLI) or `claude`, and it switches to the next one automatically if a CLI call fails
+- 👥 **Exactly one reviewer per gate**, from a different model vendor than your main agent: `codex` by default (skipped when your agent is also on OpenAI); you can name `agy` (Antigravity CLI), `claude`, `codebuddy`, `qoder`, `pi`, or `dsh`, and it switches to the next one automatically if a CLI call fails
 - 📁 Review packets, raw reviews, verdicts, and token usage are all saved under `.cross-review/`, so every decision is traceable
 
-**Requirements:** at least one of the `agy`, `codex`, or `claude` CLIs installed and logged in.
+**Requirements:** at least one of the seven CLIs (`codex`, `agy`, `claude`, `codebuddy`, `qoder`, `pi`, `dsh`) installed and logged in.
 
 ---
 

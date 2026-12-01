@@ -1,0 +1,55 @@
+# 运行（validate/run 都须先设 AGY_ENGINE_PATH）：
+#   AGY_ENGINE_PATH=<path>/agy-engine.mjs skill-up run ./evals/eval.yaml
+# 引擎是外部的 skill-up custom 适配器（agy-engine.mjs），不随本 skill 分发；
+# AGY_ENGINE_PATH 指向你本机的该适配器文件（需 agy 已登录）；
+# agy 可执行文件不在默认路径时设 AGY_BIN 覆盖。
+# codex 备用：skill-up run ./evals/eval.yaml --engine codex
+# 范围：引擎先强制被测 agent 读 SKILL.md，所以这里测的是「加载后的入口路由与审核门决策」，
+# 不验证说"双审"能否自动触发本 skill。用例只给模拟场景与模拟外审结果，不真的调外部 CLI。
+# skill-up 评估配置的 schema 版本，不要修改。
+schema_version: v1alpha1
+
+environment:
+  # 纯文本决策类用例，无需沙箱。
+  type: none
+
+skills:
+  - source: local_path
+    path: .
+
+engine:
+  name: agy
+  custom:
+    transport: local
+    response_format: session_result
+    timeout_seconds: 420
+    local:
+      command: node
+      args:
+        - ${AGY_ENGINE_PATH}
+        - --input
+        - ${input_file}
+        - --output
+        - ${output_file}
+        - --cwd
+        - ${workspace}
+      cwd: ${workspace}
+      input_file: ${input_file}
+      output_file: ${output_file}
+
+cases:
+  files:
+    - evals/cases/route-noncode-general.yaml
+    - evals/cases/route-gate-only.yaml
+    - evals/cases/route-small-suggest-direct.yaml
+    - evals/cases/reviewer-same-vendor.yaml
+    - evals/cases/degrade-skip-same-vendor.yaml
+    - evals/cases/verdict-round-limit.yaml
+    - evals/cases/drift-and-round2.yaml
+  defaults:
+    timeout_seconds: 420
+    max_turns: 8
+  parallelism: 3
+
+report:
+  formats: [json]
